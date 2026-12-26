@@ -68,6 +68,7 @@ const defaultOrigins =
   "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,https://vemsio-eta.vercel.app";
 const allowedOrigins = [
   ...defaultOrigins.split(","),
+  process.env.CLIENT_URL || "",
   ...(process.env.CORS_ORIGINS || "").split(","),
 ]
   .map((origin) => origin.trim())
