@@ -15,6 +15,7 @@ This is a migration build based on the supplied legacy PyQt6/SQLite source, the 
 - Admin/Project Leader edit uses the legacy edit rule: the edited row is recalculated against a fresh 08:30 cap, independently of other rows.
 - Added responsive mobile navigation, mobile card-style table rows, and clearer form labels.
 - Roles: Admin, Project Leader, Employee, Accounts. Public registration is disabled.
+- Leave management is available to all signed-in roles. Employees and Accounts can submit and track their own requests; Admins and Project Leaders can review workspace requests. Requests support full or half days, reasons, approval/rejection notes, cancellation while pending, and in-app notifications.
 
 ## Important legacy details
 
@@ -65,6 +66,12 @@ Use the first worksheet of the Excel workbook. Required columns:
 | Start Date | Optional; defaults to blank if omitted |
 
 An optional row with `Overall Estimate` in `Module Number` supplies the total project estimate and date metadata. If omitted, total project estimate is the sum of the module estimates. Do not upload the legacy UI workbook (`VMS TOOL.xlsx`) as the project-import workbook; it is a screen/report template.
+
+## Leave management
+
+Leave requests support Annual, Sick, Personal, Unpaid, Parental, Bereavement, and Compensatory leave. Full-day totals count Monday through Friday; half-day requests must cover one date. Pending and approved date ranges cannot overlap for the same employee. Admins and Project Leaders can approve or reject pending requests, while request owners can cancel pending requests. Decisions and new requests create in-app notifications.
+
+Leave entitlement balances, public-holiday calendars, and employee-to-approver assignments are not configured in this build. Until company policy and reporting relationships are provided, all Admins and Project Leaders can review requests, and working-day totals exclude weekends only.
 
 ## Verification
 
