@@ -105,6 +105,41 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true, service: "Vemsio API" });
 });
 
+let databasePromise;
+
+async function ensureDatabase() {
+  if (mongoose.connection.readyState === 1) return;
+  if (!databasePromise) {
+    databasePromise = mongoose.connect(process.env.MONGO_URI).then(async () => {
+      if (process.env.ADMIN_PASSWORD) {
+        const exists = await User.findOne({ role: "Admin" });
+        if (!exists) {
+          await User.create({
+            emp_id: process.env.ADMIN_EMP_ID || "admin",
+            name: "System Administrator",
+            department: "Administration",
+            role: "Admin",
+            password: await bcrypt.hash(process.env.ADMIN_PASSWORD, 12),
+          });
+          console.log("Initial admin created from environment variables");
+        }
+      }
+    });
+  }
+  await databasePromise;
+}
+
+// Database-dependent API routes connect on demand, so /api/health can still
+// report whether the Vercel function itself is running.
+app.use("/api", async (req, res, next) => {
+  try {
+    await ensureDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Existing API routes
 app.use("/api", api);
 
@@ -119,24 +154,6 @@ app.use((err, req, res, next) => {
     message: err.message || "Server error",
   });
 });
-
-await mongoose.connect(process.env.MONGO_URI);
-
-if (process.env.ADMIN_PASSWORD) {
-  const exists = await User.findOne({ role: "Admin" });
-
-  if (!exists) {
-    await User.create({
-      emp_id: process.env.ADMIN_EMP_ID || "admin",
-      name: "System Administrator",
-      department: "Administration",
-      role: "Admin",
-      password: await bcrypt.hash(process.env.ADMIN_PASSWORD, 12),
-    });
-
-    console.log("Initial admin created from environment variables");
-  }
-}
 
 // Vercel imports the Express app as a serverless function. Local development
 // still uses a normal HTTP listener.
