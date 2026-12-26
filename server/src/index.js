@@ -64,11 +64,12 @@ const app = express();
 
 app.use(helmet());
 
-const allowedOrigins = (
-  process.env.CORS_ORIGINS ||
-  "http://localhost:5173,http://localhost:5174,https://vemsio-eta.vercel.app,http://127.0.0.1:5173/"
-)
-  .split(",")
+const defaultOrigins =
+  "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,https://vemsio-eta.vercel.app";
+const allowedOrigins = [
+  ...defaultOrigins.split(","),
+  ...(process.env.CORS_ORIGINS || "").split(","),
+]
   .map((origin) => origin.trim())
   .filter(Boolean);
 
@@ -76,7 +77,10 @@ app.use(
   cors({
     origin(origin, callback) {
       const localViteOrigin = /^https?:\/\/(localhost|127\.0\.0\.1):517\d{1,2}$/.test(origin || "");
-      if (!origin || allowedOrigins.includes(origin) || localViteOrigin) {
+      // Vercel creates deployment aliases for the same Vemsio project. Keep
+      // those aliases usable without opening the API to every Vercel app.
+      const vemsioVercelOrigin = /^https:\/\/vemsio(?:-[a-z0-9-]+)?\.vercel\.app$/.test(origin || "");
+      if (!origin || allowedOrigins.includes(origin) || localViteOrigin || vemsioVercelOrigin) {
         return callback(null, true);
       }
       return callback(new Error("Origin is not allowed by CORS"));
