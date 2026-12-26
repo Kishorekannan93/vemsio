@@ -137,8 +137,14 @@ if (process.env.ADMIN_PASSWORD) {
   }
 }
 
-const port = process.env.PORT || 5000;
+// Vercel imports the Express app as a serverless function. Local development
+// still uses a normal HTTP listener.
+export { app };
+export default app;
 
-app.listen(port, () => {
-  console.log(`Vemsio API listening on ${port}`);
-});
+if (!process.env.VERCEL) {
+  const port = process.env.PORT || 5000;
+  app.listen(port, () => {
+    console.log(`Vemsio API listening on ${port}`);
+  });
+}
