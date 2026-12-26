@@ -112,16 +112,25 @@ async function ensureDatabase() {
   if (!databasePromise) {
     databasePromise = mongoose.connect(process.env.MONGO_URI).then(async () => {
       if (process.env.ADMIN_PASSWORD) {
-        const exists = await User.findOne({ role: "Admin" });
-        if (!exists) {
+        const adminEmpId = process.env.ADMIN_EMP_ID || "admin";
+        const password = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12);
+        const existingAdmin = await User.findOne({ emp_id: adminEmpId });
+        if (!existingAdmin) {
           await User.create({
-            emp_id: process.env.ADMIN_EMP_ID || "admin",
+            emp_id: adminEmpId,
             name: "System Administrator",
             department: "Administration",
             role: "Admin",
-            password: await bcrypt.hash(process.env.ADMIN_PASSWORD, 12),
+            password,
+            active: true,
           });
           console.log("Initial admin created from environment variables");
+        } else if (existingAdmin.role === "Admin") {
+          // Keep the bootstrap admin usable when its Vercel password changes.
+          existingAdmin.password = password;
+          existingAdmin.active = true;
+          await existingAdmin.save();
+          console.log("Bootstrap admin password synchronized from environment variables");
         }
       }
     });
