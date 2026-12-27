@@ -13,6 +13,16 @@ import {buildInvoicePdf} from '../utils/invoicePdf.js';
 const r=Router(), upload=multer({storage:multer.memoryStorage(),limits:{fileSize:8*1024*1024}});
 const SHIFT_CAPACITY={GENERAL:8.5,FIRST:7.5,SECOND:7.5,SATURDAY:5};
 const normalThresholdMinutes=(_date,shift)=>shift==='SATURDAY'?300:(shift==='GENERAL'?510:450);
+const optionalNumber=(value,field)=>{
+ if(value===undefined||value===null||String(value).trim()==='')return undefined;
+ const number=Number(value);
+ if(!Number.isFinite(number)){
+  const error=new Error(`${field} must be a valid number`);
+  error.status=400;
+  throw error;
+ }
+ return number;
+};
 
 r.post('/auth/login',async(req,res)=>{
  const {emp_id,password}=req.body;
@@ -42,7 +52,7 @@ r.post('/users',allow('Admin'),async(req,res)=>{
  if(!emp_id||!name||!role||!password)return res.status(400).json({message:'Employee ID, name, role and password are required'});
  if(await User.exists({emp_id:String(emp_id).trim()}))return res.status(409).json({message:`Employee ID ${String(emp_id).trim()} already exists. Use Edit User to update it.`});
  try {
-  const user=await User.create({emp_id:String(emp_id).trim(),name,department,role,date_of_birth,date_of_joining,blood_group,designation,monthly_salary:monthly_salary===''?undefined:Number(monthly_salary),basic_salary:basic_salary===''?undefined:Number(basic_salary),pan,bank_name,account_holder_name,account_number,ifsc_code,branch_name,payroll_enabled:['Employee','Project Leader'].includes(role),password:await bcrypt.hash(password,12)});
+  const user=await User.create({emp_id:String(emp_id).trim(),name,department,role,date_of_birth,date_of_joining,blood_group,designation,monthly_salary:optionalNumber(monthly_salary,'Monthly salary'),basic_salary:optionalNumber(basic_salary,'Basic salary'),pan,bank_name,account_holder_name,account_number,ifsc_code,branch_name,payroll_enabled:['Employee','Project Leader'].includes(role),password:await bcrypt.hash(password,12)});
   res.status(201).json(user.toJSON());
  } catch(error) {
   if(error?.code===11000)return res.status(409).json({message:`Employee ID ${String(emp_id).trim()} already exists. Use Edit User to update it.`});
