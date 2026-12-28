@@ -171,6 +171,21 @@ function Login({ onLogin }) {
             <small>WORKSPACE</small>
           </span>
         </div>
+        <div className="scene-panels" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i />
+          <b className="scene-scan" />
+          <div className="gold-dust">{Array.from({ length: 30 }, (_, index) => <i key={index} />)}</div>
+          <span className="scene-label scene-label-one">VEMSIO / 2026</span>
+          <span className="scene-label scene-label-two">WORKSPACE SYSTEM</span>
+        </div>
+        <div className="login-visual" aria-hidden="true">
+          <div className="visual-kicker">WORKFORCE / PROJECT CONTROL</div>
+          <h1>Move work<br /><strong>forward.</strong></h1>
+          <p>One focused workspace for every team, project and performance.</p>
+          <div className="visual-status"><span className="status-light" /><span>Workspace systems online</span><b>LIVE</b></div>
+          <div className="visual-bars"><i /><i /><i /><i /><i /></div>
+          <div className="visual-index">VMS<br /><b>01</b></div>
+        </div>
         <div className="login-message">
           <span className="eyebrow">VEMSIO WORKSPACE</span>
           <h1>
