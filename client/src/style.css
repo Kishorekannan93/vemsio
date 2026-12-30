@@ -356,12 +356,16 @@ html body .reference-payslip .reference-payslip-financial-table col:nth-child(4)
   .content,
   .performance-page {
     display: block !important;
+    visibility: visible !important;
     width: 100% !important;
     height: auto !important;
     overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
+  }
+  .performance-page * {
+    visibility: visible !important;
   }
   .performance-single-chart,
   .performance-detail-grid,

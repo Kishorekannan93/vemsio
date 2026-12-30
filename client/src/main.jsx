@@ -1641,7 +1641,7 @@ function PerformanceDashboard({
     <div className="performance-page">
       <div className="performance-heading">
         <div><span className="eyebrow">WORKFORCE ANALYTICS</span><h1>Performance</h1><p>Daily performance and module-wise employee results.</p></div>
-        <div className="performance-chart-actions"><button type="button" className="secondary" onClick={downloadPerformanceChart}><Download size={14}/> Download chart</button><button type="button" className="secondary" onClick={() => window.print()}>Print chart</button></div>
+        <div className="performance-chart-actions"><button type="button" className="secondary" onClick={downloadPerformanceChart}><Download size={14}/> Download chart</button></div>
         <div className="performance-filter-row">
           <label className="range-select"><CalendarDays size={16}/><select value={range} onChange={(e) => setRange(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></label>
           <label className="range-select"><FolderKanban size={15}/><select value={projectFilter} onChange={(e) => { setProjectFilter(e.target.value); setModuleFilter("all"); }}><option value="all">All projects</option>{projects.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
