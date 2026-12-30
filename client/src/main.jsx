@@ -517,7 +517,7 @@ function Dashboard({ user, logout }) {
           <div className="avatar">{user.name?.[0]?.toUpperCase() || "U"}</div>
           <div className="user-mini">
             <b>{user.name}</b>
-            <small>{displayRole(user.role)}</small>
+            <small>{user.designation || displayRole(user.role)}</small>
           </div>
           <button
             className="icon-btn logout-btn"
@@ -568,7 +568,7 @@ function Dashboard({ user, logout }) {
               </div>
               <div>
                 <b>{user.name}</b>
-                <small>{user.role}</small>
+                <small>{user.designation || displayRole(user.role)}</small>
               </div>
             </div>
           </div>
@@ -1250,7 +1250,9 @@ function Overview({ stats, user, setPage }) {
         ["Total users", stats.users, "users", Users],
         ["Active projects", stats.projects, "projects", FolderKanban],
         ["Work entries", stats.entries, "operator", ClipboardList],
-        ["Accounts records", stats.accounts, "accounts", Wallet],
+        ...(user.role !== "Project Leader"
+          ? [["Accounts records", stats.accounts, "accounts", Wallet]]
+          : []),
       ];
   return (
     <div className="overview-page">
@@ -1624,10 +1626,22 @@ function PerformanceDashboard({
     performancePage * performancePageSize,
     (performancePage + 1) * performancePageSize,
   );
+  const downloadPerformanceChart = () => {
+    const svg = document.querySelector(".performance-single-chart svg");
+    if (!svg) return;
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "vemsio-performance-chart.svg";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="performance-page">
       <div className="performance-heading">
         <div><span className="eyebrow">WORKFORCE ANALYTICS</span><h1>Performance</h1><p>Daily performance and module-wise employee results.</p></div>
+        <div className="performance-chart-actions"><button type="button" className="secondary" onClick={downloadPerformanceChart}><Download size={14}/> Download chart</button><button type="button" className="secondary" onClick={() => window.print()}>Print chart</button></div>
         <div className="performance-filter-row">
           <label className="range-select"><CalendarDays size={16}/><select value={range} onChange={(e) => setRange(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></label>
           <label className="range-select"><FolderKanban size={15}/><select value={projectFilter} onChange={(e) => { setProjectFilter(e.target.value); setModuleFilter("all"); }}><option value="all">All projects</option>{projects.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
@@ -2443,7 +2457,7 @@ function EntryModal({
       ["monthly_salary", "Monthly salary", "number"],
       ["pan", "PAN number"],
       ["bank_name", "Bank name"], ["account_holder_name", "Account holder name"], ["account_number", "Account number"], ["ifsc_code", "IFSC code"], ["branch_name", "Branch name"],
-      ["password", "Temporary password", "password"],
+      ["password", "Password", "password"],
     ],
     operator: [
       ["estimated_time", "Estimated time (from project Excel)", "readonly"],
@@ -2453,9 +2467,10 @@ function EntryModal({
     ],
     work: [
       ["date", "Date", "date"],
-      ["category", "Entry category", "select", ["Normal", "OT"]],
+      ["category", "Entry category", "select", ["Normal", "Sharing", "OT"]],
       ["project_name", "Project", "select", [...new Set([...availableProjectModules.map((p) => p.project_name), ...special])]],
       ["model_no", "Model / Module", "select", special.includes(form.project_name) ? ["N/A"] : models.map((p) => p.model_no)],
+      ["activity", "Activity", "select", selectedModule?.activities || []],
       ["estimated_time", "Estimated time (from project Excel)", "readonly"],
       ["time_taken", "Time taken (HH:MM)"],
       ["requested_ot_hours", "Requested OT hours (HH:MM)"],

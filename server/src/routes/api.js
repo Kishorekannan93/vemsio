@@ -28,11 +28,14 @@ r.post('/auth/login',async(req,res)=>{
  const {emp_id,password}=req.body;
  const u=await User.findOne({emp_id,active:true});
  if(!u||!(await bcrypt.compare(password,u.password)))return res.status(401).json({message:'Invalid Employee ID or Password'});
- const token=jwt.sign({id:u._id,emp_id:u.emp_id,name:u.name,role:u.role,department:u.department,shift:u.shift||''},process.env.JWT_SECRET,{expiresIn:'12h'});
- res.json({token,user:{id:u._id,emp_id:u.emp_id,name:u.name,role:u.role,department:u.department,shift:u.shift||''}});
+ const token=jwt.sign({id:u._id,emp_id:u.emp_id,name:u.name,role:u.role,department:u.department,designation:u.designation||'',shift:u.shift||''},process.env.JWT_SECRET,{expiresIn:'12h'});
+ res.json({token,user:{id:u._id,emp_id:u.emp_id,name:u.name,role:u.role,department:u.department,designation:u.designation||'',shift:u.shift||''}});
 });
 
-r.get('/auth/me',auth,(req,res)=>res.json({user:req.user}));
+r.get('/auth/me',auth,async(req,res)=>{
+ const user=await User.findById(req.user.id).select('-password').lean();
+ res.json({user:user?{...user,id:user._id}:req.user});
+});
 r.use(auth);
 
 r.get('/dashboard',async(req,res)=>{
@@ -93,13 +96,15 @@ r.get('/projects',async(req,res)=>{
    start_date:module.start_date||'',
    estimated_hours:Number(module.total_estimated_hours||0),
    delivery_schedule:module.delivery_date||'',
-   hours_taken:0
+   hours_taken:0,
+   activities:[...(module.activities||[])]
   });
 
   const item=grouped.get(key);
 
   if(!item.start_date&&module.start_date)item.start_date=module.start_date;
   if(!item.delivery_schedule&&module.delivery_date)item.delivery_schedule=module.delivery_date;
+  for(const activity of (module.activities||[])) if(activity&&!item.activities.includes(activity)) item.activities.push(activity);
 
   if(!item.estimated_hours&&Number(module.total_estimated_hours||0)>0){
    item.estimated_hours=Number(module.total_estimated_hours);
@@ -153,6 +158,7 @@ r.post('/projects/import',allow('Admin','Project Leader'),upload.single('file'),
  const projectKey=findKey('Project Name');
  const estimateKey=findKey('Estimated Time (hours)');
  const moduleKey=findKey('Module Number');
+ const activityKey=findKey('Activities')||findKey('Activity');
  const deliveryKey=findKey('Delivery Date');
  const startKey=findKey('Start Date');
 
@@ -218,9 +224,11 @@ r.post('/projects/import',allow('Admin','Project Leader'),upload.single('file'),
 
    const module_estimated_time=toHHMM(toHours(row[estimateKey]));
 
+   const activityValue=activityKey?clean(row[activityKey]):'';
+   const activities=activityValue?activityValue.split(/[,;|]/).map(clean).filter(Boolean):[];
    await ProjectModule.findOneAndUpdate(
     {project_name,model_no},
-    {project_name,model_no,total_estimated_hours:totalEstimated,delivery_date:delivery,start_date:start,module_estimated_time},
+    {$set:{project_name,model_no,total_estimated_hours:totalEstimated,delivery_date:delivery,start_date:start,module_estimated_time},$addToSet:{activities:{$each:activities}}},
     {upsert:true,new:true,setDefaultsOnInsert:true}
    );
 
@@ -241,8 +249,8 @@ r.get('/module-works',allow('Employee','Project Leader','Admin'),async(req,res)=
 });
 r.post('/operator-entries',allow('Employee','Project Leader'),async(req,res)=>{
  const user=await User.findById(req.user.id);
- const {date,project_name,model_no,time_taken,status,remarks,shift,confirm_shared_module}=req.body;
- const category=req.body.category==='OT'?'OT':'Normal';
+ const {date,project_name,model_no,activity,time_taken,status,remarks,shift,confirm_shared_module}=req.body;
+ const category=req.body.category==='OT'?'OT':req.body.category==='Sharing'?'Sharing':'Normal';
 
  if(!date||!project_name||((category==='OT'&&!req.body.requested_ot_hours)||(category!=='OT'&&!time_taken))){
   return res.status(400).json({message:category==='OT'?'Date, project and OT hours are required':'Date, project and normal time are required'});
@@ -268,7 +276,7 @@ r.post('/operator-entries',allow('Employee','Project Leader'),async(req,res)=>{
   return res.status(201).json(request);
  }
 
- let estimated_time='00:00';let moduleRecord=null;
+ let estimated_time='00:00';let moduleRecord=null;let sharingOwner=null;
 
  if(!SPECIAL_ACTIVITIES.includes(project_name)){
   const dispatched=await AccountsEntry.exists({project_name,dispatched:/^YES$/i});
@@ -285,13 +293,18 @@ r.post('/operator-entries',allow('Employee','Project Leader'),async(req,res)=>{
 
   estimated_time=module.module_estimated_time;
   moduleRecord=module;
+  if(category==='Sharing'){
+   sharingOwner=await ModuleWork.findOne({project_name,model_no}).sort({createdAt:1,_id:1});
+   if(!sharingOwner)return res.status(400).json({message:'Sharing can be selected only after another employee has started this module.'});
+  }
   // Only a genuinely completed module is locked. In hand, QC, QA and any
   // other non-completed work status must remain selectable for another entry.
   const completedModule=await ModuleWork.exists({project_name,model_no,status:/^complete$/i});
-  if(completedModule)return res.status(409).json({message:'This module is already completed and cannot be selected again.'});
+  if(completedModule&&category!=='Sharing')return res.status(409).json({message:'This module is already completed and cannot be selected again.'});
   const others=await ModuleWork.find({project_name,model_no,user_id:{$ne:user._id},status:'In Progress'}).limit(5).select('name emp_id');
-  if(others.length&&!confirm_shared_module)return res.status(409).json({code:'MODULE_ALREADY_SELECTED',message:'This module is already selected by another employee. Do you want to continue?',employees:others});
+  if(category!=='Sharing'&&others.length&&!confirm_shared_module)return res.status(409).json({code:'MODULE_ALREADY_SELECTED',message:'This module is already selected by another employee. Do you want to continue?',employees:others});
   const own=await ModuleWork.findOne({user_id:user._id,project_name,model_no});
+  if(category==='Sharing'&&String(sharingOwner.user_id)===String(user._id))return res.status(400).json({message:'The module owner cannot submit a sharing entry for their own module.'});
   if(/^complete$/i.test(String(own?.status||'').trim()))return res.status(409).json({message:'You have already completed this module.'});
  }
  const selectedShift=shift||user.shift;
@@ -342,19 +355,25 @@ r.post('/operator-entries',allow('Employee','Project Leader'),async(req,res)=>{
   sl_no:existing.length+1,
   project_name,
   model_no:SPECIAL_ACTIVITIES.includes(project_name)?'':model_no,
+  activity:activity||'',
   estimated_time,
   time_taken,
   status:status==='Complete'?'Comp':status,
   remarks,
+  ...(category==='Sharing'?{sharing_owner_user_id:sharingOwner.user_id,sharing_owner_emp_id:sharingOwner.emp_id,sharing_owner_name:sharingOwner.name}:{}),
   deleted_time_log:'00:00'
  });
 
- if(moduleRecord){
+ if(moduleRecord&&category!=='Sharing'){
   const previous=await ModuleWork.findOne({user_id:user._id,project_name,model_no});
   const nextMinutes=Number(previous?.actual_minutes||0)+takenMinutes;
   const completing=status==='Complete';
   if(completing&&nextMinutes<=0)return res.status(400).json({message:'A module cannot be completed without recorded working hours.'});
   await ModuleWork.findOneAndUpdate({user_id:user._id,project_name,model_no},{$set:{emp_id:user.emp_id,name:user.name,estimated_time,actual_minutes:nextMinutes,status:completing?'Complete':'In Progress',completed_at:completing?date:''}},{upsert:true,new:true,setDefaultsOnInsert:true});
+ }
+ if(moduleRecord&&category==='Sharing'){
+  sharingOwner.actual_minutes=Number(sharingOwner.actual_minutes||0)+takenMinutes;
+  await sharingOwner.save();
  }
 
  res.status(201).json(entry);

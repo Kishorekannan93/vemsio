@@ -344,6 +344,37 @@ html body .reference-payslip .reference-payslip-financial-table col:nth-child(2)
 html body .reference-payslip .reference-payslip-financial-table col:nth-child(3) { width: 25% !important; }
 html body .reference-payslip .reference-payslip-financial-table col:nth-child(4) { width: 15% !important; }
 
+@media print {
+  .sidebar,
+  .topbar,
+  .performance-chart-actions,
+  .performance-filter-row {
+    display: none !important;
+  }
+  .app-shell,
+  .main-area,
+  .content,
+  .performance-page {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .performance-single-chart,
+  .performance-detail-grid,
+  .performance-kpis {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .performance-single-chart .chart-area {
+    height: 360px !important;
+    min-height: 360px !important;
+  }
+}
+
 html body .reference-payslip .reference-payslip-financial-table th,
 html body .reference-payslip .reference-payslip-financial-table td {
   height: 0 !important;
